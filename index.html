@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#123b36">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Paeds Logbook">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Paeds Procedure Logbook</title>
+<style>
+:root{--bg:#f4f7f6;--card:#fff;--ink:#172522;--muted:#667570;--line:#e1e9e6;--brand:#176b5b;--soft:#e8f3ef;--danger:#b42318;--shadow:0 4px 18px #173d3210}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{background:#123b36;color:white;padding:20px 17px 17px;position:sticky;top:0;z-index:5}
+h1{font-size:22px;margin:0 0 4px}header p{margin:0;color:#c6ded7;font-size:13px}
+main{max-width:900px;margin:auto;padding:15px 14px 90px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin-bottom:13px}
+.stat,.panel,.item{background:var(--card);border:1px solid var(--line);border-radius:15px;box-shadow:var(--shadow)}
+.stat{padding:13px}.stat b{font-size:25px;display:block}.stat span{font-size:12px;color:var(--muted)}
+.progress{height:8px;background:#e8eeeb;border-radius:10px;overflow:hidden;margin-top:9px}.progress i{display:block;height:100%;background:var(--brand);width:0}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:13px 0}.toolbar input,.toolbar select{flex:1;min-width:130px}
+input,select,textarea{font:inherit;padding:11px;border:1px solid #ccd8d3;border-radius:10px;background:white;color:var(--ink);width:100%}
+button{font:inherit;border:0;border-radius:10px;padding:10px 13px;background:var(--brand);color:white;font-weight:600;cursor:pointer}
+button.secondary{background:var(--soft);color:var(--brand)}button.danger{background:#fff0ef;color:var(--danger)}button.small{padding:7px 9px;font-size:12px}
+.section-title{font-size:16px;margin:19px 2px 9px;display:flex;justify-content:space-between;align-items:center}
+.item{padding:13px;margin:8px 0}.itemtop{display:flex;gap:10px;justify-content:space-between;align-items:flex-start}
+.item h3{font-size:15px;margin:0 0 5px}.meta{font-size:12px;color:var(--muted)}
+.pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}.pill{font-size:11px;padding:4px 8px;border-radius:30px;background:#edf2f0;color:#465750}
+.itemactions{display:flex;gap:6px;flex-wrap:wrap;margin-top:11px}
+details summary{cursor:pointer;color:var(--brand);font-size:13px;margin-top:10px}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.formgrid .full{grid-column:1/-1}
+label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+.modal{position:fixed;inset:0;background:#071b17a8;display:none;align-items:flex-end;justify-content:center;z-index:10;padding:12px}.modal.show{display:flex}
+.sheet{background:white;border-radius:18px 18px 12px 12px;padding:18px;width:min(650px,100%);max-height:90vh;overflow:auto}.sheet h2{margin:0 0 14px;font-size:19px}
+.sheet .formgrid{margin:12px 0}.sheet-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.empty{text-align:center;padding:30px;color:var(--muted)}
+footer{font-size:11px;color:var(--muted);text-align:center;margin:24px 5px}
+@media(min-width:650px){.stats{grid-template-columns:repeat(4,1fr)}.modal{align-items:center}.item{padding:15px}}
+</style>
+</head>
+<body>
+<header><h1>Paeds Procedure Logbook</h1><p>MD Paediatrics · Personal skills & procedure tracker</p></header>
+<main>
+<div class="stats">
+ <div class="stat"><b id="total">0</b><span>Procedures in list</span></div>
+ <div class="stat"><b id="done">0</b><span>Started / completed</span></div>
+ <div class="stat"><b id="attempts">0</b><span>Total attempts logged</span></div>
+ <div class="stat"><b id="rate">0%</b><span>Independent competency</span><div class="progress"><i id="bar"></i></div></div>
+</div>
+<div class="panel" style="padding:13px">
+ <div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><b>My logbook</b><span class="meta" id="shown"></span></div>
+ <div class="toolbar">
+  <input id="search" placeholder="Search procedures…" aria-label="Search procedures">
+  <select id="category"><option value="">All categories</option></select>
+  <select id="competency"><option value="">All competency levels</option><option>Not started</option><option>Observed</option><option>Assisted</option><option>Performed under supervision</option><option>Independent</option></select>
+ </div>
+ <div class="toolbar">
+  <button id="addBtn">＋ Add procedure</button>
+  <button class="secondary" id="exportBtn">Export CSV</button>
+  <button class="secondary" id="backupBtn">Backup data</button>
+  <button class="secondary" id="restoreBtn">Restore backup</button>
+  <input type="file" id="restoreFile" accept="application/json" hidden>
+ </div>
+</div>
+<div id="list"></div>
+<footer>Records are stored on this device/browser. Export a backup regularly. This is a personal learning log, not an official NMC logbook or substitute for supervised competency assessment.</footer>
+</main>
+<div class="modal" id="modal"><div class="sheet">
+<h2 id="modalTitle">Add procedure</h2>
+<form id="procedureForm">
+<input type="hidden" id="pid">
+<div class="formgrid">
+ <div class="full"><label>Procedure name *</label><input id="pname" required maxlength="120"></div>
+ <div class="full"><label>Category</label><input id="pcat" list="categories" required><datalist id="categories"></datalist></div>
+ <div><label>Number of attempts</label><input id="pattempts" type="number" min="0" step="1" value="0"></div>
+ <div><label>Competency level</label><select id="pcompetency"><option>Not started</option><option>Observed</option><option>Assisted</option><option>Performed under supervision</option><option>Independent</option></select></div>
+ <div><label>Residency year</label><select id="pyear"><option>—</option><option>1st year</option><option>2nd year</option><option>3rd year</option></select></div>
+ <div><label>Last performed / assessed</label><input id="pdate" type="date"></div>
+ <div class="full"><label>Notes / learning points / supervisor</label><textarea id="pnotes" rows="3" maxlength="2000" placeholder="Optional notes"></textarea></div>
+</div>
+<div class="sheet-actions"><button type="button" class="secondary" id="cancelBtn">Cancel</button><button type="submit">Save procedure</button></div>
+</form></div></div>
+<script src="procedures.js"></script>
+<script>
+const KEY='paeds-procedure-logbook-v1';
+let records=[];
+const $=id=>document.getElementById(id);
+const uid=()=> 'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function load(){
+ try{const saved=localStorage.getItem(KEY);records=saved?JSON.parse(saved):SEED.map(x=>({...x}));if(!Array.isArray(records))throw 0}
+ catch(e){records=SEED.map(x=>({...x}))}
+ save();
+}
+function save(){localStorage.setItem(KEY,JSON.stringify(records));render()}
+function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function stats(){
+ const total=records.length, started=records.filter(x=>x.competency!=='Not started').length;
+ const attempts=records.reduce((a,x)=>a+(Number(x.attempts)||0),0), independent=records.filter(x=>x.competency==='Independent').length;
+ $('total').textContent=total;$('done').textContent=started;$('attempts').textContent=attempts;
+ const rate=total?Math.round(independent/total*100):0;$('rate').textContent=rate+'%';$('bar').style.width=rate+'%';
+}
+function populateCategories(){
+ const cats=[...new Set(records.map(x=>x.category).filter(Boolean))].sort();
+ const old=$('category').value;
+ $('category').innerHTML='<option value="">All categories</option>'+cats.map(c=>`<option>${escapeHtml(c)}</option>`).join('');
+ $('category').value=cats.includes(old)?old:'';
+ $('categories').innerHTML=cats.map(c=>`<option value="${escapeHtml(c)}">`).join('');
+}
+function render(){
+ stats();populateCategories();
+ const q=$('search').value.toLowerCase(),cat=$('category').value,comp=$('competency').value;
+ const filtered=records.filter(x=>(!q||(x.name+' '+x.category+' '+x.notes).toLowerCase().includes(q))&&(!cat||x.category===cat)&&(!comp||x.competency===comp));
+ $('shown').textContent=`Showing ${filtered.length} of ${records.length}`;
+ const groups={};filtered.forEach(x=>(groups[x.category||'Uncategorised']??=[]).push(x));
+ $('list').innerHTML=Object.keys(groups).sort().map(c=>`<div class="section-title"><b>${escapeHtml(c)}</b><span class="meta">${groups[c].length} procedures</span></div>`+groups[c].map(x=>`
+ <article class="item"><div class="itemtop"><div><h3>${escapeHtml(x.name)}</h3><div class="meta">${Number(x.attempts)||0} attempts${x.year&&x.year!=='—'?' · '+escapeHtml(x.year):''}${x.date?' · '+escapeHtml(x.date):''}</div></div><span class="pill">${escapeHtml(x.competency)}</span></div>
+ ${x.notes?`<details><summary>View notes</summary><p class="meta">${escapeHtml(x.notes)}</p></details>`:''}
+ <div class="itemactions"><button class="small secondary" data-action="attempt" data-id="${x.id}">＋ Attempt</button><button class="small secondary" data-action="edit" data-id="${x.id}">Edit</button><button class="small danger" data-action="delete" data-id="${x.id}">Delete</button></div></article>`).join('')).join('')||'<div class="empty">No procedures match. Add a procedure or change your filters.</div>';
+}
+function openForm(x){
+ $('procedureForm').reset();$('pid').value=x?.id||'';$('modalTitle').textContent=x?'Edit procedure':'Add procedure';
+ $('pname').value=x?.name||'';$('pcat').value=x?.category||'General Paediatrics';$('pattempts').value=x?.attempts??0;
+ $('pcompetency').value=x?.competency||'Not started';$('pyear').value=x?.year||'—';$('pdate').value=x?.date||'';$('pnotes').value=x?.notes||'';
+ $('modal').classList.add('show');$('pname').focus();
+}
+function closeForm(){$('modal').classList.remove('show')}
+$('addBtn').onclick=()=>openForm();$('cancelBtn').onclick=closeForm;
+$('modal').addEventListener('click',e=>{if(e.target===$('modal'))closeForm()});
+$('procedureForm').onsubmit=e=>{
+ e.preventDefault();const id=$('pid').value;
+ const item={id:id||uid(),name:$('pname').value.trim(),category:$('pcat').value.trim(),attempts:Math.max(0,parseInt($('pattempts').value||'0',10)),competency:$('pcompetency').value,year:$('pyear').value,date:$('pdate').value,notes:$('pnotes').value.trim()};
+ if(!item.name||!item.category)return;
+ if(id)records=records.map(x=>x.id===id?item:x);else records.push(item);
+ closeForm();save();
+};
+$('list').onclick=e=>{
+ const b=e.target.closest('button[data-action]');if(!b)return;
+ const x=records.find(r=>r.id===b.dataset.id);if(!x)return;
+ if(b.dataset.action==='attempt'){x.attempts=(Number(x.attempts)||0)+1;if(!x.date)x.date=new Date().toISOString().slice(0,10);save()}
+ if(b.dataset.action==='edit')openForm(x);
+ if(b.dataset.action==='delete'&&confirm(`Delete "${x.name}" from your logbook?`)){records=records.filter(r=>r.id!==x.id);save()}
+};
+['search','category','competency'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change',render));
+$('exportBtn').onclick=()=>{
+ const cols=['name','category','attempts','competency','year','date','notes'];
+ const csv=[cols.join(','),...records.map(x=>cols.map(k=>'"'+String(x[k]??'').replace(/"/g,'""')+'"').join(','))].join('\r\n');
+ download(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),'paeds-procedure-logbook.csv');
+};
+$('backupBtn').onclick=()=>download(new Blob([JSON.stringify({app:'Paeds Procedure Logbook',version:1,exported:new Date().toISOString(),records},null,2)],{type:'application/json'}),'paeds-logbook-backup.json');
+$('restoreBtn').onclick=()=>$('restoreFile').click();
+$('restoreFile').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ try{const obj=JSON.parse(await f.text()),arr=Array.isArray(obj)?obj:obj.records;if(!Array.isArray(arr))throw Error();
+ if(confirm('Restore this backup? Current records will be replaced.')){records=arr;save();alert('Backup restored.')}
+ }catch(err){alert('Could not read that backup file.')}e.target.value='';
+};
+function download(blob,name){const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+load();render();
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body></html>
